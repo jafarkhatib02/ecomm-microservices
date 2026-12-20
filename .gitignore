@@ -1,0 +1,26 @@
+# Environment variables
+.env
+.env.*
+
+# Java / Maven
+target/
+*.class
+
+# Maven
+.maven/
+build/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+ProblemManagement
+Progress
