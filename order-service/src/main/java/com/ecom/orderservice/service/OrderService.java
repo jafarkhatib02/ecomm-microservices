@@ -7,12 +7,14 @@ import com.ecom.orderservice.mapper.OrderMapper;
 import com.ecom.orderservice.model.Order;
 import com.ecom.orderservice.model.OrderRequest;
 import com.ecom.orderservice.model.OrderResponse;
+import com.ecom.orderservice.model.OrderState;
 import com.ecom.orderservice.repository.OrderRepository;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
 import java.util.List;
@@ -76,5 +78,25 @@ public class OrderService {
     public OrderResponse getOrderById(Integer id) {
         Order order = orderRepository.findById(id).orElseThrow(() -> new OrderNotFoundException(id.toString()));
         return OrderMapper.toResponse(order);
+    }
+
+    // FYI: Here @Transactional helps to update the order state, without transaction the orderToUpdate context is being detached after
+    // fetching the data using find, and then if we are updating the state, it's not being tracked by hibernate.
+    @Transactional
+    public void updateOrderState(String orderId, String eventType, String message) {
+        Order orderToUpdate = orderRepository.findById(Integer.valueOf(orderId)).orElseThrow(() -> new OrderNotFoundException(orderId));
+
+        if(orderToUpdate.getState().equals(OrderState.COMPLETED) ||
+        orderToUpdate.getState().equals(OrderState.FAILED)) {
+            log.warn("Unable to update order state. Order is in {} state.", orderToUpdate.getState());
+        } else if(eventType.equals("FAILED")) {
+            orderToUpdate.setState(OrderState.FAILED);
+            log.warn("An Order Creation has failed. Failure Reason: {}, OrderId: {}", message, orderId);
+        }
+        else {
+            orderToUpdate.setState(OrderState.COMPLETED);
+            log.warn("Order Creation Completed. Message: {}, OrderId: {}", message, orderId);
+        }
+
     }
 }
